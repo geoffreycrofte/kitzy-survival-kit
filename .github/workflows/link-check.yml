@@ -31,7 +31,8 @@ jobs:
       # Les statuts mis à jour arrivent par une PR : l'app masque ensuite les offres cassées.
       # Réglage du dépôt requis : Settings > Actions > General > Workflow permissions >
       # « Allow GitHub Actions to create and approve pull requests ».
-      - uses: peter-evans/create-pull-request@v8
+      - id: pr
+        uses: peter-evans/create-pull-request@v8
         with:
           branch: bot/statut-des-liens
           add-paths: packages/core/src/data/link-status.json
@@ -43,11 +44,23 @@ jobs:
           delete-branch: true
 
       # Une seule issue récapitulative, mise à jour chaque semaine, fermée quand tout va bien.
+      # Elle part même si la PR a échoué (le job reste rouge), et dit alors pourquoi.
       - name: Issue récapitulative
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_OUTCOME: ${{ steps.pr.outcome }}
         run: |
           TITLE="Liens à vérifier"
+          if [ "$PR_OUTCOME" = "failure" ]; then
+            {
+              [ -s link-report.md ] && printf '\n\n'
+              echo "> [!WARNING]"
+              echo "> La PR « Statut des liens » n’a pas pu être ouverte : les statuts ne sont pas mis à jour dans l’app."
+              echo "> Réglage à cocher : Settings › Actions › General › Workflow permissions ›"
+              echo "> « Allow GitHub Actions to create and approve pull requests ». Puis relancer ce workflow."
+            } >> link-report.md
+          fi
           gh label create liens --color FBCA04 --description "Surveillance des liens" --force
           NUMBER=$(gh issue list --label liens --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number')
           if [ -s link-report.md ]; then
