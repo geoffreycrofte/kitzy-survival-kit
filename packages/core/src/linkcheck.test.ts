@@ -87,19 +87,54 @@ describe('nextStatus', () => {
 });
 
 describe('linkReport', () => {
-  it('lists problems, hides robots-only skips in a summary, and is empty when all is fine', () => {
+  it('is empty when nothing is broken, even if some links could not be checked', () => {
     expect(linkReport([{ url: 'u', label: 'l', status: 'ok', detail: 'HTTP 200' }], 'd')).toBe('');
+    expect(
+      linkReport(
+        [
+          {
+            url: 'https://www.amazon.fr/s?k=a',
+            label: 'Radio',
+            status: 'unknown',
+            detail: 'HTTP 503',
+          },
+          { url: 'https://c', label: 'Pile', status: 'unknown', detail: ROBOTS_DETAIL },
+        ],
+        'd',
+      ),
+    ).toBe('');
+  });
+
+  it('lists problems, and sums up unchecked links by site in one line', () => {
     const report = linkReport(
       [
-        { url: 'https://a', label: 'Lampe', status: 'broken', detail: 'HTTP 404' },
-        { url: 'https://b', label: 'Radio', status: 'unknown', detail: 'HTTP 503' },
-        { url: 'https://c', label: 'Pile', status: 'unknown', detail: ROBOTS_DETAIL },
+        { url: 'https://a.lu/x', label: 'Lampe', status: 'broken', detail: 'HTTP 404' },
+        {
+          url: 'https://www.amazon.fr/s?k=a',
+          label: 'Radio',
+          status: 'unknown',
+          detail: 'HTTP 503',
+        },
+        {
+          url: 'https://www.amazon.fr/s?k=b',
+          label: 'Pile',
+          status: 'unknown',
+          detail: 'HTTP 503',
+        },
+        {
+          url: 'https://www.decathlon.fr/s',
+          label: 'Sac',
+          status: 'unknown',
+          detail: ROBOTS_DETAIL,
+        },
       ],
       '2026-10-19',
     );
     expect(report).toContain('## À corriger');
     expect(report).toContain('Lampe');
-    expect(report).toContain('## À vérifier à la main');
-    expect(report).toContain('<details><summary>1 lien non visité');
+    expect(report).not.toContain('Radio');
+    expect(report).toContain(
+      '3 liens n’ont pas pu être vérifiés automatiquement (amazon.fr : 2, decathlon.fr : 1)',
+    );
   });
 });
