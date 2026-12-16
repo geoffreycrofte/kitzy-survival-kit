@@ -70,5 +70,5 @@ jobs:
               gh issue create --title "$TITLE" --label liens --body-file link-report.md
             fi
           elif [ -n "$NUMBER" ]; then
-            gh issue close "$NUMBER" --comment "Tous les liens répondent à nouveau."
+            gh issue close "$NUMBER" --comment "Plus aucun lien cassé ni indisponible."
           fi

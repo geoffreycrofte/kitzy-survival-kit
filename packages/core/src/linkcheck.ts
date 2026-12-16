@@ -148,38 +148,34 @@ export interface ReportLine {
 /** Rapport en Markdown pour l'issue récapitulative. Vide si tout va bien. */
 export function linkReport(lines: readonly ReportLine[], today: string): string {
   const problems = lines.filter((l) => l.status === 'broken' || l.status === 'unavailable');
-  const skipped = lines.filter((l) => l.status === 'unknown' && l.detail === ROBOTS_DETAIL);
-  const unsure = lines.filter((l) => l.status === 'unknown' && l.detail !== ROBOTS_DETAIL);
-  if (problems.length === 0 && unsure.length === 0) return '';
+  // Une issue ouverte veut dire qu'il y a quelque chose à faire : les liens que les marchands
+  // empêchent de vérifier (robots.txt, réponses 503 aux robots) ne l'ouvrent pas à eux seuls.
+  if (problems.length === 0) return '';
+  const unknown = lines.filter((l) => l.status === 'unknown');
   const row = (l: ReportLine) => `- [ ] ${l.label} : ${l.url} (${l.detail})`;
-  const parts = [`Vérification du ${today}.`, ''];
-  if (problems.length) {
+  const parts = [
+    `Vérification du ${today}.`,
+    '',
+    '## À corriger',
+    '',
+    'Ces liens sont masqués dans l’app (offres) ou à remplacer (guide).',
+    '',
+    ...problems.map(row),
+    '',
+  ];
+  if (unknown.length) {
+    const bySite = new Map<string, number>();
+    for (const l of unknown) {
+      // Pas de `URL` ici : le cœur reste sans dépendance au DOM.
+      const host = (/^[a-z]+:\/\/([^/?#:]+)/i.exec(l.url)?.[1] ?? l.url).replace(/^www\./, '');
+      bySite.set(host, (bySite.get(host) ?? 0) + 1);
+    }
+    const sites = [...bySite.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([host, n]) => `${host} : ${n}`)
+      .join(', ');
     parts.push(
-      '## À corriger',
-      '',
-      'Ces liens sont masqués dans l’app (offres) ou à remplacer (guide).',
-      '',
-      ...problems.map(row),
-      '',
-    );
-  }
-  if (unsure.length) {
-    parts.push(
-      '## À vérifier à la main',
-      '',
-      'Pas de conclusion possible automatiquement (robots.txt, blocage ou erreur passagère).',
-      '',
-      ...unsure.map(row),
-      '',
-    );
-  }
-  if (skipped.length) {
-    parts.push(
-      `<details><summary>${skipped.length === 1 ? '1 lien non visité' : `${skipped.length} liens non visités`} (robots.txt du marchand) : revue manuelle trimestrielle</summary>`,
-      '',
-      ...skipped.map(row),
-      '',
-      '</details>',
+      `${unknown.length === 1 ? '1 lien n’a pas pu être vérifié' : `${unknown.length} liens n’ont pas pu être vérifiés`} automatiquement (${sites}) : le site bloque les robots ou a répondu par une erreur passagère. Ils restent affichés dans l’app.`,
       '',
     );
   }
